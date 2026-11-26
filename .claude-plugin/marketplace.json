@@ -1,0 +1,15 @@
+{
+  "name": "hoip-agent",
+  "owner": {
+    "name": "QUON, K.K.",
+    "url": "https://github.com/quonio"
+  },
+  "description": "Plugins that connect coding agents to Hoip, a file shelf for macOS.",
+  "plugins": [
+    {
+      "name": "hoip-handoff",
+      "source": "./",
+      "description": "Hands the finished files an AI made for you to the Hoip shelf on your Mac."
+    }
+  ]
+}
