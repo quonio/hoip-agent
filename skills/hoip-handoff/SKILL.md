@@ -1,22 +1,22 @@
 ---
 name: hoip-handoff
-description: At the end of a task, hand the finished files you made for the user (requested images, PDFs, slides, documents, tables, builds) to Hoip, the file shelf on their Mac, so they can drag them where they go next. Not for work in progress, code changed inside the repository, or anything that may hold secrets. Without Hoip it only prints the paths. Use once, right before reporting the finished files. Also when the user says "hand it to Hoip" or "put it on the shelf".
+description: At the end of a task, hand the finished files you made for the user (requested images, PDFs, slides, documents, tables, builds) to Hoip, the file panel on their Mac, so they can drag them where they go next. Not for work in progress, code changed inside the repository, or anything that may hold secrets. Without Hoip it only prints the paths. Use once, right before reporting the finished files. Also when the user says "hand it to Hoip", "put it in the panel" or "put it on the shelf".
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/handoff.sh *)
 ---
 
-# hoip-handoff - hand finished files to the Hoip shelf
+# hoip-handoff - hand finished files to the Hoip panel
 
-Hand the files the user is about to take somewhere else (attach, upload, send, open in another app) to the Hoip shelf on their Mac. They drag them off the edge of the screen from there.
+Hand the files the user is about to take somewhere else (attach, upload, send, open in another app) to the Hoip panel on their Mac. They drag them off the edge of the screen from there.
 
 ## When
 
 - At the end of the work, **once**, right before you report the finished files. Not for each intermediate file
-- When the user says "hand it to Hoip", "put it on the shelf"
+- When the user says "hand it to Hoip", "put it in the panel", "put it on the shelf"
 - Not at all in a conversation where the user said not to
 
 ## What
 
-Only **files the user will take elsewhere**. When unsure, don't: a cluttered shelf gets in the way.
+Only **files the user will take elsewhere**. When unsure, don't: a cluttered panel gets in the way.
 
 | Hand over | Don't |
 |---|---|

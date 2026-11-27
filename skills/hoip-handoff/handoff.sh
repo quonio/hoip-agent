@@ -1,5 +1,5 @@
 #!/bin/bash
-# Hands finished files to the Hoip shelf (macOS), without bringing Hoip to
+# Hands finished files to the Hoip panel (macOS), without bringing Hoip to
 # the front. Without Hoip, prints the files' full paths instead.
 #
 # Usage: handoff.sh <file>...
@@ -81,7 +81,7 @@ if [ "${HOIP_HANDOFF:-1}" = "0" ]; then
 fi
 
 if open -g -b "$BUNDLE_ID" "${handed[@]}" 2>/dev/null; then
-  echo "Handed ${#handed[@]} file(s) to the Hoip shelf:"
+  echo "Handed ${#handed[@]} file(s) to the Hoip panel:"
   print_paths "${handed[@]}"
 else
   echo "Hoip was not found. The paths:"

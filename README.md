@@ -1,10 +1,10 @@
 # hoip-agent
 
-Plugins that connect coding agents to [Hoip](https://github.com/quonio), a file shelf for macOS.
+Plugins that connect coding agents to [Hoip](https://github.com/quonio), a file panel for macOS.
 
 ## hoip-handoff
 
-A Claude Code skill. When Claude finishes making files for you (images, PDFs, documents, tables, builds), it hands them to the Hoip shelf at the edge of your screen, so you can drag them straight into an email, an upload form or another app. Without Hoip, it only prints the files' paths.
+A Claude Code skill. When Claude finishes making files for you (images, PDFs, documents, tables, builds), it hands them to the Hoip panel at the edge of your screen, so you can drag them straight into an email, an upload form or another app. Without Hoip, it only prints the files' paths.
 
 ### Install
 
@@ -32,7 +32,7 @@ Only finished files you are going to take somewhere else. Work in progress (logs
 
 ### What the script does
 
-`skills/hoip-handoff/handoff.sh` runs `open -g -b io.quon.hoip <files>`: macOS passes the files' locations to Hoip, which adds them to its shelf without coming to the front.
+`skills/hoip-handoff/handoff.sh` runs `open -g -b io.quon.hoip <files>`: macOS passes the files' locations to Hoip, which adds them to its panel without coming to the front.
 
 - It does not move, copy, change or delete your files
 - It does not use the network

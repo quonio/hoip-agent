@@ -1,7 +1,7 @@
 {
   "name": "hoip-handoff",
-  "version": "1.0.0",
-  "description": "Hands the finished files an AI made for you (images, PDFs, documents, tables, builds) to the Hoip shelf on your Mac, so you can drag them where they go next. Without Hoip, it just prints their paths.",
+  "version": "1.0.1",
+  "description": "Hands the finished files an AI made for you (images, PDFs, documents, tables, builds) to the Hoip panel on your Mac, so you can drag them where they go next. Without Hoip, it just prints their paths.",
   "author": {
     "name": "QUON, K.K.",
     "url": "https://github.com/quonio"
@@ -9,5 +9,5 @@
   "homepage": "https://github.com/quonio/hoip-agent",
   "repository": "https://github.com/quonio/hoip-agent",
   "license": "MIT",
-  "keywords": ["hoip", "macos", "files", "shelf", "handoff"]
+  "keywords": ["hoip", "macos", "files", "panel", "shelf", "handoff"]
 }
