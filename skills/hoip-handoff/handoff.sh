@@ -5,12 +5,17 @@
 # Usage: handoff.sh <file>...
 #   HOIP_HANDOFF=0     do not hand anything over; only print the paths
 #   HOIP_BUNDLE_ID     the app to hand to (default io.quon.hoip)
+#   HOIP_ICLOUD_DRIVE  iCloud Drive's folder (default
+#                      ~/Library/Mobile Documents/com~apple~CloudDocs)
 #
 # Always exits 0: handing over is a convenience and must never fail the work.
 set -u
 
 BUNDLE_ID="${HOIP_BUNDLE_ID:-io.quon.hoip}"
+ICLOUD_DRIVE="${HOIP_ICLOUD_DRIVE:-$HOME/Library/Mobile Documents/com~apple~CloudDocs}"
 MAX_FILES=10
+# Hoip copies no file bigger than this to iCloud Drive
+ICLOUD_SIZE_LIMIT=200000000
 
 if [ "$#" -eq 0 ]; then
   echo "hoip-handoff: no files to hand over"
@@ -74,6 +79,22 @@ print_paths() {
   done
 }
 
+# How many of the files Hoip also copies to iCloud Drive for iPhone ("Also
+# on iPhone" on, iCloud Drive there): plain files, not hidden, 200 MB at most
+icloud_count() {
+  [ "$(defaults read "$BUNDLE_ID" iCloudCopyEnabled 2>/dev/null)" = "1" ] || { echo 0; return; }
+  [ -d "$ICLOUD_DRIVE" ] || { echo 0; return; }
+  local path count=0 size
+  for path in "$@"; do
+    [ -f "$path" ] || continue
+    case "$(basename "$path")" in .*) continue ;; esac
+    size="$(stat -f %z "$path" 2>/dev/null)" || continue
+    [ "$size" -le "$ICLOUD_SIZE_LIMIT" ] || continue
+    count=$((count + 1))
+  done
+  echo "$count"
+}
+
 if [ "${HOIP_HANDOFF:-1}" = "0" ]; then
   echo "Not handed to Hoip (HOIP_HANDOFF=0). The paths:"
   print_paths "${handed[@]}" "${over[@]+"${over[@]}"}"
@@ -83,6 +104,10 @@ fi
 if open -g -b "$BUNDLE_ID" "${handed[@]}" 2>/dev/null; then
   echo "Handed ${#handed[@]} file(s) to the Hoip panel:"
   print_paths "${handed[@]}"
+  on_phone="$(icloud_count "${handed[@]}")"
+  if [ "$on_phone" -gt 0 ]; then
+    echo "Also opens in the Files app on iPhone (iCloud Drive › Hoip): ${on_phone}"
+  fi
 else
   echo "Hoip was not found. The paths:"
   print_paths "${handed[@]}"

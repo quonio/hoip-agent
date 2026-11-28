@@ -39,3 +39,5 @@ ${CLAUDE_SKILL_DIR}/handoff.sh <file>...
 ## Report
 
 Add the script's output (how many files were handed over, what was left out and why) to your report in a line or two, in the user's language. List the files' paths as usual too (for setups without Hoip, and to find them later). Don't suggest installing Hoip.
+
+When the script prints "Also opens in the Files app on iPhone (iCloud Drive › Hoip)", add that line to your report too, in the user's language. It is printed only when Hoip's "Also on iPhone" is on and the files are copied to iCloud Drive. When it is not printed, say nothing about iPhone.

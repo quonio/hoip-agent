@@ -39,6 +39,7 @@ Only finished files you are going to take somewhere else. Work in progress (logs
 - It leaves out missing files, folders (except `.app`), and names that may hold secrets (`.env`, keys, `credentials`, ...), and hands over at most 10 files at a time
 - Without Hoip it prints the paths and does nothing else. It always exits 0
 - Set `HOIP_HANDOFF=0` to turn it off: it then only prints the paths
+- With Hoip's "Also on iPhone" on, it also says how many of the files can be opened on iPhone (it only reads that setting)
 
 ### Updates
 
