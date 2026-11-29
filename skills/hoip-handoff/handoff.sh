@@ -109,7 +109,14 @@ if open -g -b "$BUNDLE_ID" "${handed[@]}" 2>/dev/null; then
     echo "Also opens in the Files app on iPhone (iCloud Drive › Hoip): ${on_phone}"
   fi
 else
-  echo "Hoip was not found. The paths:"
+  # Inside a sandbox (Claude Code's, Codex's workspace-write) `open` is
+  # stopped, and so is the process list: pgrep says it cannot get one
+  pgrep -x Hoip >/dev/null 2>&1
+  case $? in
+    0) echo "Hoip is running but could not be reached (a sandbox seems to have stopped it). Run outside the sandbox to hand the files over. The paths:" ;;
+    1|127) echo "Hoip was not found. The paths:" ;;
+    *) echo "Could not hand over from inside the sandbox (from inside it, whether Hoip is running cannot be seen either). Run outside the sandbox to hand the files over. The paths:" ;;
+  esac
   print_paths "${handed[@]}"
 fi
 

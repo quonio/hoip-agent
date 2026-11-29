@@ -34,6 +34,7 @@ ${CLAUDE_SKILL_DIR}/handoff.sh <file>...
 - Hands the files over with `open -g -b io.quon.hoip`: Hoip does not come to the front or take the user's typing
 - The script also leaves out missing files, names that may hold secrets, and folders. Up to 10 files at a time (the rest are only listed)
 - Without Hoip installed it only prints the paths. It always exits 0
+- Inside a sandbox (Claude Code's sandbox, Codex's workspace-write) `open` is stopped and nothing can be handed over. The script then says a sandbox stopped it and only prints the paths
 - With `HOIP_HANDOFF=0` set it hands nothing over and only prints the paths
 
 ## Report
@@ -41,3 +42,5 @@ ${CLAUDE_SKILL_DIR}/handoff.sh <file>...
 Add the script's output (how many files were handed over, what was left out and why) to your report in a line or two, in the user's language. List the files' paths as usual too (for setups without Hoip, and to find them later). Don't suggest installing Hoip.
 
 When the script prints "Also opens in the Files app on iPhone (iCloud Drive › Hoip)", add that line to your report too, in the user's language. It is printed only when Hoip's "Also on iPhone" is on and the files are copied to iCloud Drive. When it is not printed, say nothing about iPhone.
+
+When the script mentions a sandbox, say in your report that the files could not be handed to Hoip and that running outside the sandbox would hand them over, in the user's language. Leave it to the user whether to run it again outside the sandbox.
