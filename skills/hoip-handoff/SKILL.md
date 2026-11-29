@@ -43,4 +43,8 @@ Add the script's output (how many files were handed over, what was left out and 
 
 When the script prints "Also opens in the Files app on iPhone (iCloud Drive › Hoip)", add that line to your report too, in the user's language. It is printed only when Hoip's "Also on iPhone" is on and the files are copied to iCloud Drive. When it is not printed, say nothing about iPhone.
 
-When the script mentions a sandbox, say in your report that the files could not be handed to Hoip and that running outside the sandbox would hand them over, in the user's language. Leave it to the user whether to run it again outside the sandbox.
+When the script mentions a sandbox:
+
+- In Codex, you may ask once for leave to run the same command outside the sandbox (the user approves it). If it then hands the files over, add that output to your report
+- In Claude Code, do not run it again outside the sandbox (Claude Code does not rerun an `open` its sandbox stopped)
+- When it was not run outside the sandbox, or leave was not given, say in your report, in the user's language, that the files could not be handed to Hoip and that running outside the sandbox would hand them over
