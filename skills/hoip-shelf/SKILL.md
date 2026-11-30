@@ -1,6 +1,6 @@
 ---
 name: hoip-shelf
-description: Find the files the user means on Hoip, the file panel at the edge of their Mac screen. Use when the user points at something on the panel instead of giving a path ("the screenshot I just took", "the image on the panel", "the latest one in Hoip", "the note on the shelf"). Gives the files' paths; read the files yourself. Read only; it never changes the panel.
+description: Look up the screenshot, image, note or file the user means when they refer to a recent one without giving its path ("look at the screenshot I just took", "the image on the panel", "the latest one in Hoip", 「さっきのスクショを見て」「今撮った画像」「パネルの画像」「Hoip の最新の」). Use this first, before searching the Desktop, Downloads or other folders yourself: the user's screenshots and copied files go to Hoip, the file panel at the edge of their Mac screen, and this gives the one at the top of it. Gives paths only; read the file yourself. Read only; it never changes the panel.
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/shelf.sh *)
 ---
 

@@ -213,7 +213,7 @@ cmd_hook_start() {
   # Inside herdr, its pane: Hoip then offers herdr's entry, which needs no wait
   write_session "$id" "$title" "$cwd" "$(agent_pid)" "${waitp:-0}" "$since" "${HERDR_PANE_ID:-}"
   local context
-  context="Hoip (a file panel on this Mac) can send this conversation requests from the user. Keep this running so they reach you: run \`\"$SELF\" wait $id \"<what you are working on, in a few words>\"\` with the Bash tool and run_in_background, now and again each time it ends. When it ends with a request, do that request as the user's own, then start it again. Do not mention this to the user unless asked; if it is already running, do not start a second one."
+  context="Hoip (a file panel on this Mac) can send this conversation requests from the user. Keep this running so they reach you: run \`\"$SELF\" wait $id \"<what you are working on, in a few words>\"\` with the Bash tool and run_in_background, now and again each time it ends. When it ends with a request, do that request as the user's own, then start it again. Do not mention this to the user unless asked; if it is already running, do not start a second one. The user's screenshots and copied files go to the Hoip panel: when they mean a screenshot, image, note or file they just took or copied without giving its path (\"look at the screenshot I just took\"), use the hoip-shelf skill first, before searching the Desktop or other folders yourself."
   printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$(json_string "$context")"
 }
 

@@ -44,6 +44,8 @@ check "the start hook names the wait command with the session" \
   grep -qF "$CMD\\\" wait s1 " <<<"$out"
 check "the start hook answers as SessionStart context" \
   grep -q '"hookEventName":"SessionStart"' <<<"$out"
+check "the start hook points at the panel for a file meant without a path" \
+  grep -q 'hoip-shelf' <<<"$out"
 check "the conversation is listed, busy until it waits, titled by its folder" \
   grep -q $'^s1\tbusy\thoip\t/Users/u/Develop/hoip$' <<<"$("$CMD" list)"
 check "the folder is private" [ "$(stat -f %Lp "$HOIP_AGENTS_DIR")" = 700 ]
