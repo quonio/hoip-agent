@@ -1,7 +1,7 @@
 {
   "name": "hoip-handoff",
-  "version": "1.1.0",
-  "description": "Hands the finished files an AI made for you (images, PDFs, documents, tables, builds) to the Hoip panel on your Mac, so you can drag them where they go next. Without Hoip, it just prints their paths. Also lets Hoip send this conversation the requests you write in Hoip (\"Ask an Agent\").",
+  "version": "1.2.0",
+  "description": "Hands the finished files an AI made for you (images, PDFs, documents, tables, builds) to the Hoip panel on your Mac, so you can drag them where they go next. Without Hoip, it just prints their paths. Also lets Hoip send this conversation the requests you write in Hoip (\"Ask an Agent\"), in Claude Code and in Codex.",
   "author": {
     "name": "QUON, K.K.",
     "url": "https://github.com/quonio"

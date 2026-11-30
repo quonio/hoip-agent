@@ -5,7 +5,7 @@
 # when it ends (hook-end). Hoip, or anyone, lists them (list) and leaves a
 # request for one (prompt). Nothing but files: Hoip never runs the agent.
 #
-#   hoip-agent list                      conversations: id, waiting|busy, title, folder
+#   hoip-agent list                      conversations: id, waiting|busy|codex, title, folder
 #   hoip-agent prompt <id> <text>        leave a request for a conversation
 #   hoip-agent wait <id> [title]         wait for the next request, print it, end
 #   hoip-agent hook-start | hook-end     Claude Code's SessionStart / SessionEnd hooks (JSON on stdin)
@@ -14,7 +14,8 @@
 #
 # Files (HOIP_AGENTS_DIR, default ~/Library/Application Support/Hoip/Agents,
 # readable by the user only):
-#   sessions/<id>.json        id, title, cwd, agentPid, waitPid, since, herdrPane (inside herdr)
+#   sessions/<id>.json        id, title, cwd, agentPid, waitPid, since, herdrPane (inside herdr);
+#                             kind "codex", deliver "codex-queue" for Codex (reached by `codex queue`)
 #   inbox/<id>/<n>.json       text, from, at; written whole, then renamed in
 set -u
 
@@ -97,7 +98,9 @@ cmd_list() {
       continue
     fi
     waitp=$(field "$f" waitPid)
-    if alive "$waitp"; then state=waiting; else state=busy; fi
+    if [ "$(field "$f" kind)" = codex ]; then
+      state=codex
+    elif alive "$waitp"; then state=waiting; else state=busy; fi
     printf '%s\t%s\t%s\t%s\n' "$id" "$state" "$(field "$f" title)" "$(field "$f" cwd)"
   done
 }
@@ -111,6 +114,12 @@ cmd_prompt() {
   if [ -z "$text" ]; then
     echo "hoip-agent: the request is empty" >&2
     exit 1
+  fi
+  # A Codex conversation is reached with `codex queue`: Codex keeps the
+  # request and starts it when the conversation is free
+  if [ "$(field "$SESSIONS/$id.json" deliver)" = codex-queue ]; then
+    "${HOIP_CODEX_BIN:-codex}" queue --thread "$id" --message "$text" </dev/null
+    exit $?
   fi
   mkdir -p "$INBOX/$id"
   # Named by time, so the oldest is taken first
@@ -164,6 +173,7 @@ session_from_stdin() { # the session_id in the hook's JSON on stdin
   cat >"$tmp"
   HOOK_ID=$(field "$tmp" session_id)
   HOOK_CWD=$(field "$tmp" cwd)
+  HOOK_TRANSCRIPT=$(field "$tmp" transcript_path)
   rm -f "$tmp"
 }
 
@@ -185,6 +195,14 @@ cmd_hook_start() {
     waitp=$(field "$SESSIONS/$id.json" waitPid)
   fi
   [ -n "$title" ] || title=$(basename "$cwd")
+  # Codex runs its hooks in its shared app-server, not in the window the
+  # user sees: no process of the conversation to watch and no pane of its
+  # own (Hoip tells which are open from Codex's windows), and no wait is
+  # needed, as `codex queue` starts a request when the conversation is free
+  if [[ "$HOOK_TRANSCRIPT" == */.codex/sessions/* ]]; then
+    write_whole "$SESSIONS/$id.json" "{\"id\":$(json_string "$id"),\"title\":$(json_string "$title"),\"cwd\":$(json_string "$cwd"),\"agentPid\":0,\"waitPid\":0,\"since\":$(json_string "$since"),\"kind\":\"codex\",\"deliver\":\"codex-queue\"}"
+    exit 0
+  fi
   # Inside herdr, its pane: Hoip then offers herdr's entry, which needs no wait
   write_session "$id" "$title" "$cwd" "$(agent_pid)" "${waitp:-0}" "$since" "${HERDR_PANE_ID:-}"
   local context
@@ -205,7 +223,7 @@ case "${1:-}" in
   hook-start) cmd_hook_start ;;
   hook-end) cmd_hook_end ;;
   *)
-    sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

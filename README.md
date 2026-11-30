@@ -51,9 +51,24 @@ From version 1.1.0 the plugin also lets you send a request written in Hoip ("Ask
 - Nothing leaves your Mac and nothing else runs. Any program running as you could also leave a request there, as with any file in your home folder
 - Inside herdr, the conversation is offered once, as herdr's
 
+#### In Codex
+
+From version 1.2.0 the same plugin also works in the Codex CLI, which reads Claude Code plugins as they are:
+
+```
+codex plugin marketplace add quonio/hoip-agent
+codex plugin add hoip-handoff@hoip-agent
+```
+
+The next time Codex starts, it asks you to review the plugin's hooks; trust them. Codex checks the whole plugin folder, so after each update it asks again.
+
+- Codex runs hooks in its shared app-server rather than in the window you see, so a Codex conversation is named with `kind: "codex"` and no wait is asked for. Hoip offers it while a Codex window is open in that conversation's folder (the newest conversation started after that window), and hands a request to it with `codex queue --thread <id> --message <text>`. Codex keeps the request and starts it on screen when the conversation is free
+- If two Codex windows are open in the same folder and one is closed, Hoip cannot tell which one closed
+- Installing the plugin in Codex also installs the hoip-handoff skill there. If you wrote the skill out to `~/.codex/skills` from Hoip's Integrations tab, remove that copy so Codex does not list it twice
+
 To turn it off, set `HOIP_AGENT_INBOX=0` in Claude Code's environment (for example in `env` of your settings). Conversations are then not named or asked to wait.
 
-`bin/hoip-agent list` shows the conversations named to Hoip, and `bin/hoip-agent prompt <id> <text>` leaves a request for one. The tests are in `tests/hoip-agent-test.sh`.
+`bin/hoip-agent list` shows the conversations named to Hoip, and `bin/hoip-agent prompt <id> <text>` leaves a request for one (for a Codex conversation it runs `codex queue`). The tests are in `tests/hoip-agent-test.sh`.
 
 ### Updates
 

@@ -104,6 +104,28 @@ printf '{"session_id":"h1"}' | "$CMD" hook-end
 check "outside herdr there is no pane" \
   lacks '"herdrPane":"w' "$HOIP_AGENTS_DIR/sessions/s1.json"
 
+# --- a Codex conversation: named for `codex queue`, no wait asked for
+STANDIN="$(dirname "$HOIP_AGENTS_DIR")/codex"
+printf '#!/bin/bash\nprintf "%%s\\0" "$@" > "%s"\n' "$(dirname "$HOIP_AGENTS_DIR")/codex-args" >"$STANDIN"
+chmod +x "$STANDIN"
+out=$(printf '{"session_id":"01a2-c1","cwd":"/u/inbox","transcript_path":"/u/.codex/sessions/2026/11/30/rollout-x-01a2-c1.jsonl","hook_event_name":"SessionStart","source":"startup"}' \
+  | HERDR_PANE_ID=w9:p9 "$CMD" hook-start)
+check "for Codex the start hook asks for nothing" [ -z "$out" ]
+check "a Codex conversation is named as codex" \
+  grep -q '"kind":"codex"' "$HOIP_AGENTS_DIR/sessions/01a2-c1.json"
+check "to be reached with codex queue" \
+  grep -q '"deliver":"codex-queue"' "$HOIP_AGENTS_DIR/sessions/01a2-c1.json"
+check "the pane the daemon happens to have is not written down" \
+  lacks 'herdrPane' "$HOIP_AGENTS_DIR/sessions/01a2-c1.json"
+check "a Codex conversation is listed as codex" \
+  grep -q $'^01a2-c1\tcodex\tinbox\t/u/inbox$' <<<"$("$CMD" list)"
+HOIP_CODEX_BIN="$STANDIN" "$CMD" prompt 01a2-c1 $'幅を半分に\n"引用"' >/dev/null
+check "a request for it goes by codex queue" [ $? -eq 0 ]
+check "with the thread and the message whole" \
+  [ "$(tr '\0' '|' <"$(dirname "$HOIP_AGENTS_DIR")/codex-args")" = $'queue|--thread|01a2-c1|--message|幅を半分に\n"引用"|' ]
+check "and nothing is left in an inbox for it" [ ! -e "$HOIP_AGENTS_DIR/inbox/01a2-c1" ]
+printf '{"session_id":"01a2-c1"}' | "$CMD" hook-end
+
 # --- turned off
 out=$(printf '{"session_id":"off1","cwd":"/u/x"}' | HOIP_AGENT_INBOX=0 "$CMD" hook-start)
 check "turned off, the start hook says nothing" [ -z "$out" ]
