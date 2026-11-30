@@ -70,6 +70,18 @@ To turn it off, set `HOIP_AGENT_INBOX=0` in Claude Code's environment (for examp
 
 `bin/hoip-agent list` shows the conversations named to Hoip, and `bin/hoip-agent prompt <id> <text>` leaves a request for one (for a Codex conversation it runs `codex queue`). The tests are in `tests/hoip-agent-test.sh`.
 
+### Files on the panel
+
+From version 1.3.0 the plugin also has the skill `hoip-shelf`: when you mean a file on the panel without giving its path ("look at the screenshot I just took"), the agent looks it up there.
+
+- `skills/hoip-shelf/shelf.sh` runs `bin/hoip-agent shelf`, which only reads Hoip's saved panel, `~/Library/Application Support/Hoip/shelf.json`. It never changes the panel or your files, and Hoip need not be running
+- `shelf list [--json]` prints the files, top of the panel first: kind, when and how each was added, whether it is locked and still there, and its path. `shelf latest [--image]` prints the path of the top file (or the top image)
+- Names that may hold secrets are left out, as in hoip-handoff
+- It works inside Claude Code's sandbox and Codex's `workspace-write`, where handing files over with `open` does not
+- The skill tells the agent to use it only when you point at something on the panel: the panel also holds the paths of what you copied
+
+The tests are in `tests/shelf-test.sh`.
+
 ### Updates
 
 Third-party marketplaces do not update automatically by default. To get a new version:

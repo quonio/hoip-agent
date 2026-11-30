@@ -9,6 +9,13 @@
 #   hoip-agent prompt <id> <text>        leave a request for a conversation
 #   hoip-agent wait <id> [title]         wait for the next request, print it, end
 #   hoip-agent hook-start | hook-end     Claude Code's SessionStart / SessionEnd hooks (JSON on stdin)
+#   hoip-agent shelf list [--json]       the files on the Hoip panel, top of the dock first:
+#                                        kind, added, origin, locked|-, here|missing, path
+#   hoip-agent shelf latest [--image]    the path of the top file of the dock (or the top image)
+#
+# `shelf` only reads Hoip's shelf.json (HOIP_SHELF_FILE, default
+# ~/Library/Application Support/Hoip/shelf.json); Hoip need not be running.
+# Names that may hold secrets are left out.
 #
 # HOIP_AGENT_INBOX=0 turns it off: conversations are not named or asked to wait.
 #
@@ -216,14 +223,128 @@ cmd_hook_end() {
   exit 0
 }
 
+# --- the Hoip panel, read from shelf.json (never written)
+
+SHELF_FILE="${HOIP_SHELF_FILE:-$HOME/Library/Application Support/Hoip/shelf.json}"
+SHELF_VERSION=1 # the newest layout of shelf.json this reads
+
+may_hold_secrets() { # the same names hoip-handoff leaves out
+  case "$(basename "$1")" in
+    .env | .env.* | *.pem | *.key | *.p12 | *.p8 | id_rsa* | id_ed25519* | *credential* | *secret* | *.keychain | *.keychain-db) return 0 ;;
+  esac
+  return 1
+}
+
+shelf_kind() { # image, note, folder or file
+  local path=$1 ext
+  ext=$(tr '[:upper:]' '[:lower:]' <<<"${path##*.}")
+  if [ "$(dirname "$path")" = "$(dirname "$SHELF_FILE")/Clippings" ]; then
+    case "$ext" in md | txt) echo note; return ;; esac
+  fi
+  [ -d "$path" ] && ! [[ "$path" == *.app ]] && { echo folder; return; }
+  case "$ext" in
+    png | jpg | jpeg | heic | heif | gif | tif | tiff | webp | bmp) echo image ;;
+    *) echo file ;;
+  esac
+}
+
+# Reads shelf.json into SHELF_* arrays, in the dock's order (newest first)
+read_shelf() {
+  if [ ! -f "$SHELF_FILE" ]; then
+    echo "hoip-agent: no Hoip panel here ($SHELF_FILE not found)" >&2
+    exit 1
+  fi
+  local version count i at
+  version=$(plutil -extract version raw -o - "$SHELF_FILE" 2>/dev/null)
+  count=$(plutil -extract items raw -o - "$SHELF_FILE" 2>/dev/null)
+  if ! [[ "$version" =~ ^[0-9]+$ && "$count" =~ ^[0-9]+$ ]]; then
+    echo "hoip-agent: cannot read $SHELF_FILE" >&2
+    exit 1
+  fi
+  if [ "$version" -gt "$SHELF_VERSION" ]; then
+    echo "hoip-agent: the panel was saved by a newer Hoip (layout $version); update the hoip-handoff plugin" >&2
+    exit 1
+  fi
+  SHELF_PATH=() SHELF_ADDED=() SHELF_ORIGIN=() SHELF_LOCKED=() SHELF_LEFT_OUT=0
+  for ((i = count - 1; i >= 0; i--)); do
+    local path
+    path=$(plutil -extract "items.$i.path" raw -o - "$SHELF_FILE" 2>/dev/null) || continue
+    if may_hold_secrets "$path"; then
+      SHELF_LEFT_OUT=$((SHELF_LEFT_OUT + 1))
+      continue
+    fi
+    at=$(plutil -extract "items.$i.addedAt" raw -o - "$SHELF_FILE" 2>/dev/null)
+    SHELF_PATH+=("$path")
+    SHELF_ADDED+=("$(date -r "${at%.*}" '+%Y-%m-%dT%H:%M:%S%z' 2>/dev/null | sed 's/+0000$/Z/')")
+    SHELF_ORIGIN+=("$(plutil -extract "items.$i.origin" raw -o - "$SHELF_FILE" 2>/dev/null)")
+    [ "$(plutil -extract "items.$i.locked" raw -o - "$SHELF_FILE" 2>/dev/null)" = true ] &&
+      SHELF_LOCKED+=(true) || SHELF_LOCKED+=(false)
+  done
+  if [ "$SHELF_LEFT_OUT" -gt 0 ]; then
+    echo "hoip-agent: $SHELF_LEFT_OUT left out (names that may hold secrets)" >&2
+  fi
+}
+
+cmd_shelf_list() {
+  local as_json=false
+  case "${1:-}" in
+    "") ;;
+    --json) as_json=true ;;
+    *) echo "hoip-agent: shelf list [--json]" >&2; exit 2 ;;
+  esac
+  read_shelf
+  local i path here json="" sep=""
+  for i in "${!SHELF_PATH[@]}"; do
+    path=${SHELF_PATH[$i]}
+    [ -e "$path" ] && here=true || here=false
+    if $as_json; then
+      json+="$sep{\"path\":$(json_string "$path"),\"name\":$(json_string "$(basename "$path")"),\"kind\":\"$(shelf_kind "$path")\",\"addedAt\":$(json_string "${SHELF_ADDED[$i]}"),\"origin\":$(json_string "${SHELF_ORIGIN[$i]}"),\"locked\":${SHELF_LOCKED[$i]},\"exists\":$here}"
+      sep=","
+    else
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(shelf_kind "$path")" "${SHELF_ADDED[$i]}" "${SHELF_ORIGIN[$i]}" \
+        "$([ "${SHELF_LOCKED[$i]}" = true ] && echo locked || echo -)" "$($here && echo here || echo missing)" "$path"
+    fi
+  done
+  $as_json && echo "[$json]"
+  return 0
+}
+
+cmd_shelf_latest() {
+  local only_image=false
+  case "${1:-}" in
+    "") ;;
+    --image) only_image=true ;;
+    *) echo "hoip-agent: shelf latest [--image]" >&2; exit 2 ;;
+  esac
+  read_shelf 2>/dev/null || exit 1
+  local path
+  for path in "${SHELF_PATH[@]+"${SHELF_PATH[@]}"}"; do
+    [ -e "$path" ] || continue
+    $only_image && [ "$(shelf_kind "$path")" != image ] && continue
+    echo "$path"
+    return 0
+  done
+  if $only_image; then echo "hoip-agent: no image on the panel" >&2; else echo "hoip-agent: the panel is empty" >&2; fi
+  exit 1
+}
+
+cmd_shelf() {
+  case "${1:-}" in
+    list) shift; cmd_shelf_list "$@" ;;
+    latest) shift; cmd_shelf_latest "$@" ;;
+    *) echo "hoip-agent: shelf list [--json] | shelf latest [--image]" >&2; exit 2 ;;
+  esac
+}
+
 case "${1:-}" in
   list) cmd_list ;;
   prompt) shift; cmd_prompt "$@" ;;
   wait) shift; cmd_wait "$@" ;;
   hook-start) cmd_hook_start ;;
   hook-end) cmd_hook_end ;;
+  shelf) shift; cmd_shelf "$@" ;;
   *)
-    sed -n '2,19p' "$SELF" | sed 's/^# \{0,1\}//'
+    sed -n '2,26p' "$SELF" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac
