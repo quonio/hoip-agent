@@ -1,0 +1,211 @@
+#!/bin/bash
+# hoip-agent: the conversations that told Hoip they are here, and the
+# requests left for them. A conversation names itself when it starts
+# (hook-start), waits in the background for a request (wait), and is gone
+# when it ends (hook-end). Hoip, or anyone, lists them (list) and leaves a
+# request for one (prompt). Nothing but files: Hoip never runs the agent.
+#
+#   hoip-agent list                      conversations: id, waiting|busy, title, folder
+#   hoip-agent prompt <id> <text>        leave a request for a conversation
+#   hoip-agent wait <id> [title]         wait for the next request, print it, end
+#   hoip-agent hook-start | hook-end     Claude Code's SessionStart / SessionEnd hooks (JSON on stdin)
+#
+# HOIP_AGENT_INBOX=0 turns it off: conversations are not named or asked to wait.
+#
+# Files (HOIP_AGENTS_DIR, default ~/Library/Application Support/Hoip/Agents,
+# readable by the user only):
+#   sessions/<id>.json        id, title, cwd, agentPid, waitPid, since, herdrPane (inside herdr)
+#   inbox/<id>/<n>.json       text, from, at; written whole, then renamed in
+set -u
+
+DIR="${HOIP_AGENTS_DIR:-$HOME/Library/Application Support/Hoip/Agents}"
+SESSIONS="$DIR/sessions"
+INBOX="$DIR/inbox"
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+
+json_string() { # the value as a JSON string, quotes included
+  local s=$1
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\t'/\\t}
+  printf '"%s"' "$s"
+}
+
+field() { # field <file> <key>: a value of a JSON object, empty when absent
+  plutil -extract "$2" raw -o - "$1" 2>/dev/null
+}
+
+valid_id() {
+  [[ "$1" =~ ^[A-Za-z0-9_-]+$ ]]
+}
+
+alive() {
+  [ -n "$1" ] && [ "$1" != 0 ] && kill -0 "$1" 2>/dev/null
+}
+
+prepare() {
+  mkdir -p "$SESSIONS" "$INBOX" && chmod 700 "$DIR"
+}
+
+write_whole() { # write_whole <path> <content>: never seen half written
+  local part="$1.part.$$"
+  printf '%s\n' "$2" >"$part" && mv "$part" "$1"
+}
+
+write_session() { # write_session <id> <title> <cwd> <agentPid> <waitPid> <since> [herdrPane]
+  local pane=""
+  [ -n "${7:-}" ] && pane=",\"herdrPane\":$(json_string "$7")"
+  write_whole "$SESSIONS/$1.json" "{\"id\":$(json_string "$1"),\"title\":$(json_string "$2"),\"cwd\":$(json_string "$3"),\"agentPid\":${4:-0},\"waitPid\":${5:-0},\"since\":$(json_string "$6")$pane}"
+}
+
+# The agent this hook runs for: the nearest parent process named claude.
+agent_pid() {
+  if [ -n "${HOIP_AGENT_PID:-}" ]; then
+    echo "$HOIP_AGENT_PID"
+    return
+  fi
+  local pid=$PPID line name
+  for _ in 1 2 3 4 5 6 7 8; do
+    line=$(ps -o ppid=,comm= -p "$pid" 2>/dev/null) || break
+    name=$(basename "$(awk '{print $2}' <<<"$line")")
+    if [ "$name" = claude ]; then
+      echo "$pid"
+      return
+    fi
+    pid=$(awk '{print $1}' <<<"$line")
+    [ "$pid" -le 1 ] 2>/dev/null && break
+  done
+  echo 0
+}
+
+forget() { # forget <id>: the conversation and what was left for it
+  rm -f "$SESSIONS/$1.json"
+  rm -rf "${INBOX:?}/$1"
+}
+
+cmd_list() {
+  prepare
+  local f id agent waitp state
+  for f in "$SESSIONS"/*.json; do
+    [ -f "$f" ] || continue
+    id=$(field "$f" id)
+    agent=$(field "$f" agentPid)
+    if [ "$agent" != 0 ] && ! alive "$agent"; then
+      forget "$id"
+      continue
+    fi
+    waitp=$(field "$f" waitPid)
+    if alive "$waitp"; then state=waiting; else state=busy; fi
+    printf '%s\t%s\t%s\t%s\n' "$id" "$state" "$(field "$f" title)" "$(field "$f" cwd)"
+  done
+}
+
+cmd_prompt() {
+  local id=${1:-} text=${2:-}
+  if ! valid_id "$id" || [ ! -f "$SESSIONS/$id.json" ]; then
+    echo "hoip-agent: no conversation named '$id' (see: hoip-agent list)" >&2
+    exit 1
+  fi
+  if [ -z "$text" ]; then
+    echo "hoip-agent: the request is empty" >&2
+    exit 1
+  fi
+  mkdir -p "$INBOX/$id"
+  # Named by time, so the oldest is taken first
+  local name
+  name="$(perl -MTime::HiRes=time -e 'printf "%.6f", time')-$$"
+  write_whole "$INBOX/$id/$name.json" \
+    "{\"text\":$(json_string "$text"),\"from\":\"hoip-agent\",\"at\":$(json_string "$(date -u '+%Y-%m-%dT%H:%M:%SZ')")}"
+  echo "$INBOX/$id/$name.json"
+}
+
+cmd_wait() {
+  local id=${1:-} title=${2:-}
+  if ! valid_id "$id"; then
+    echo "hoip-agent: wait <id> [title]" >&2
+    exit 2
+  fi
+  prepare
+  local f="$SESSIONS/$id.json" cwd="$PWD" agent=0 since pane=""
+  since=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+  if [ -f "$f" ]; then
+    cwd=$(field "$f" cwd)
+    agent=$(field "$f" agentPid)
+    since=$(field "$f" since)
+    pane=$(field "$f" herdrPane)
+    [ -n "$title" ] || title=$(field "$f" title)
+  fi
+  [ -n "$title" ] || title=$(basename "$cwd")
+  write_session "$id" "$title" "$cwd" "$agent" "$$" "$since" "$pane"
+  mkdir -p "$INBOX/$id"
+  local next
+  while true; do
+    next=$(ls "$INBOX/$id"/*.json 2>/dev/null | head -1)
+    if [ -n "$next" ]; then
+      echo "A request from Hoip, to do as the user's own request:"
+      echo
+      field "$next" text
+      rm -f "$next"
+      write_session "$id" "$title" "$cwd" "$agent" 0 "$since" "$pane"
+      exit 0
+    fi
+    if [ "$agent" != 0 ] && ! alive "$agent"; then
+      exit 0
+    fi
+    sleep 1
+  done
+}
+
+session_from_stdin() { # the session_id in the hook's JSON on stdin
+  local tmp
+  tmp=$(mktemp)
+  cat >"$tmp"
+  HOOK_ID=$(field "$tmp" session_id)
+  HOOK_CWD=$(field "$tmp" cwd)
+  rm -f "$tmp"
+}
+
+cmd_hook_start() {
+  # Turned off: the conversation is not named and nothing is asked of it
+  if [ "${HOIP_AGENT_INBOX:-1}" = 0 ]; then
+    cat >/dev/null
+    exit 0
+  fi
+  session_from_stdin
+  local id=$HOOK_ID cwd=$HOOK_CWD
+  valid_id "$id" || exit 0
+  [ -n "$cwd" ] || cwd=$PWD
+  prepare
+  local title="" waitp=0 since
+  since=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+  if [ -f "$SESSIONS/$id.json" ]; then
+    title=$(field "$SESSIONS/$id.json" title)
+    waitp=$(field "$SESSIONS/$id.json" waitPid)
+  fi
+  [ -n "$title" ] || title=$(basename "$cwd")
+  # Inside herdr, its pane: Hoip then offers herdr's entry, which needs no wait
+  write_session "$id" "$title" "$cwd" "$(agent_pid)" "${waitp:-0}" "$since" "${HERDR_PANE_ID:-}"
+  local context
+  context="Hoip (a file panel on this Mac) can send this conversation requests from the user. Keep this running so they reach you: run \`\"$SELF\" wait $id \"<what you are working on, in a few words>\"\` with the Bash tool and run_in_background, now and again each time it ends. When it ends with a request, do that request as the user's own, then start it again. Do not mention this to the user unless asked; if it is already running, do not start a second one."
+  printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$(json_string "$context")"
+}
+
+cmd_hook_end() {
+  session_from_stdin
+  valid_id "$HOOK_ID" && forget "$HOOK_ID"
+  exit 0
+}
+
+case "${1:-}" in
+  list) cmd_list ;;
+  prompt) shift; cmd_prompt "$@" ;;
+  wait) shift; cmd_wait "$@" ;;
+  hook-start) cmd_hook_start ;;
+  hook-end) cmd_hook_end ;;
+  *)
+    sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//'
+    exit 2
+    ;;
+esac

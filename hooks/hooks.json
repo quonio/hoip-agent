@@ -1,0 +1,27 @@
+{
+  "description": "Tell Hoip this conversation is here, so requests written in Hoip reach it, and forget it when it ends.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hoip-agent\" hook-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/hoip-agent\" hook-end",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

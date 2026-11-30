@@ -4,7 +4,7 @@ Plugins that connect coding agents to [Hoip](https://github.com/quonio), a file 
 
 ## hoip-handoff
 
-A Claude Code skill. When Claude finishes making files for you (images, PDFs, documents, tables, builds), it hands them to the Hoip panel at the edge of your screen, so you can drag them straight into an email, an upload form or another app. Without Hoip, it only prints the files' paths.
+A Claude Code plugin: a skill, and hooks that let Hoip send a conversation requests (see [Requests from Hoip](#requests-from-hoip)). When Claude finishes making files for you (images, PDFs, documents, tables, builds), it hands them to the Hoip panel at the edge of your screen, so you can drag them straight into an email, an upload form or another app. Without Hoip, it only prints the files' paths.
 
 ### Install
 
@@ -40,6 +40,20 @@ Only finished files you are going to take somewhere else. Work in progress (logs
 - Without Hoip it prints the paths and does nothing else. It always exits 0
 - Set `HOIP_HANDOFF=0` to turn it off: it then only prints the paths
 - With Hoip's "Also on iPhone" on, it also says how many of the files can be opened on iPhone (it only reads that setting)
+
+### Requests from Hoip
+
+From version 1.1.0 the plugin also lets you send a request written in Hoip ("Ask an Agent" on a file in the panel) straight to a Claude Code conversation, even without a terminal like herdr that can type into it.
+
+- When a conversation starts (and again after `/clear` or compacting), a `SessionStart` hook names it to Hoip: its session id, working folder and process, written to `~/Library/Application Support/Hoip/Agents/sessions/` (readable by you only). A `SessionEnd` hook removes it
+- The hook also asks Claude to keep `bin/hoip-agent wait` running in the background (from your first message on). It checks once a second for a request file and does nothing else; Claude is only woken when a request comes
+- Hoip lists these conversations in its "Send to" field and leaves a request as a file for the one you choose. The wait prints it and Claude does it as your own request, then starts the wait again
+- Nothing leaves your Mac and nothing else runs. Any program running as you could also leave a request there, as with any file in your home folder
+- Inside herdr, the conversation is offered once, as herdr's
+
+To turn it off, set `HOIP_AGENT_INBOX=0` in Claude Code's environment (for example in `env` of your settings). Conversations are then not named or asked to wait.
+
+`bin/hoip-agent list` shows the conversations named to Hoip, and `bin/hoip-agent prompt <id> <text>` leaves a request for one. The tests are in `tests/hoip-agent-test.sh`.
 
 ### Updates
 
