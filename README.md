@@ -55,6 +55,7 @@ Only finished files you are going to take somewhere else. Work in progress (logs
 From version 1.1.0 the plugin also lets you send a request written in Hoip ("Ask an Agent" on a file in the panel) straight to a Claude Code conversation, even without a terminal like herdr that can type into it.
 
 - When a conversation starts (and again after `/clear` or compacting), a `SessionStart` hook names it to Hoip: its session id, working folder and process, written to `~/Library/Application Support/Hoip/Agents/sessions/` (readable by you only). A `SessionEnd` hook removes it
+- A `UserPromptSubmit` hook notes when you last wrote in the conversation (the time only, never what you wrote), in `Agents/prompted/`, so Hoip can list the conversation you last wrote in first
 - The hook also asks Claude to keep `bin/hoip-agent wait` running in the background (from your first message on). It checks once a second for a request file and does nothing else; Claude is only woken when a request comes
 - Hoip lists these conversations in its "Send to" field and leaves a request as a file for the one you choose. The wait prints it and Claude does it as your own request, then starts the wait again
 - Nothing leaves your Mac and nothing else runs. Any program running as you could also leave a request there, as with any file in your home folder

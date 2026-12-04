@@ -9,6 +9,8 @@
 #   hoip-agent prompt <id> <text>        leave a request for a conversation
 #   hoip-agent wait <id> [title]         wait for the next request, print it, end
 #   hoip-agent hook-start | hook-end     Claude Code's SessionStart / SessionEnd hooks (JSON on stdin)
+#   hoip-agent hook-prompt               its UserPromptSubmit hook: notes when the user last wrote
+#                                        in the conversation (the time only, never what was written)
 #   hoip-agent shelf list [--json]       the files on the Hoip panel, top of the dock first:
 #                                        kind, added, origin, locked|-, here|missing, path
 #   hoip-agent shelf latest [--image]    the path of the top file of the dock (or the top image)
@@ -24,11 +26,14 @@
 #   sessions/<id>.json        id, title, cwd, agentPid, waitPid, since, herdrPane (inside herdr);
 #                             kind "codex", deliver "codex-queue" for Codex (reached by `codex queue`)
 #   inbox/<id>/<n>.json       text, from, at; written whole, then renamed in
+#   prompted/<id>             when the user last wrote in the conversation (a time, UTC):
+#                             Hoip lists the conversation last written in first
 set -u
 
 DIR="${HOIP_AGENTS_DIR:-$HOME/Library/Application Support/Hoip/Agents}"
 SESSIONS="$DIR/sessions"
 INBOX="$DIR/inbox"
+PROMPTED="$DIR/prompted"
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
 json_string() { # the value as a JSON string, quotes included
@@ -89,7 +94,7 @@ agent_pid() {
 }
 
 forget() { # forget <id>: the conversation and what was left for it
-  rm -f "$SESSIONS/$1.json"
+  rm -f "$SESSIONS/$1.json" "$PROMPTED/$1"
   rm -rf "${INBOX:?}/$1"
 }
 
@@ -181,6 +186,7 @@ session_from_stdin() { # the session_id in the hook's JSON on stdin
   HOOK_ID=$(field "$tmp" session_id)
   HOOK_CWD=$(field "$tmp" cwd)
   HOOK_TRANSCRIPT=$(field "$tmp" transcript_path)
+  HOOK_PROMPT=$(field "$tmp" prompt)
   rm -f "$tmp"
 }
 
@@ -215,6 +221,26 @@ cmd_hook_start() {
   local context
   context="Hoip (a file panel on this Mac) can send this conversation requests from the user. Keep this running so they reach you: run \`\"$SELF\" wait $id \"<what you are working on, in a few words>\"\` with the Bash tool and run_in_background, now and again each time it ends. When it ends with a request, do that request as the user's own, then start it again. Do not mention this to the user unless asked; if it is already running, do not start a second one. The user's screenshots and copied files go to the Hoip panel: when they mean a screenshot, image, note or file they just took or copied without giving its path (\"look at the screenshot I just took\"), use the hoip-shelf skill first, before searching the Desktop or other folders yourself."
   printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%s}}\n' "$(json_string "$context")"
+}
+
+# The user wrote in the conversation: the time is noted, so Hoip can list
+# the conversation last written in first. What was written is read past and
+# kept nowhere. Prints nothing: a UserPromptSubmit hook's output would be
+# added to the conversation. Only for a conversation that named itself.
+# A request Hoip typed into the conversation (through a terminal like herdr)
+# is not the user writing in it: those name Hoip's bundle id, and are passed.
+cmd_hook_prompt() {
+  if [ "${HOIP_AGENT_INBOX:-1}" = 0 ]; then
+    cat >/dev/null
+    exit 0
+  fi
+  session_from_stdin
+  valid_id "$HOOK_ID" || exit 0
+  [ -f "$SESSIONS/$HOOK_ID.json" ] || exit 0
+  [[ "$HOOK_PROMPT" == *"open -g -b io.quon.hoip"* ]] && exit 0
+  mkdir -p "$PROMPTED" || exit 0
+  write_whole "$PROMPTED/$HOOK_ID" "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  exit 0
 }
 
 cmd_hook_end() {
@@ -342,9 +368,10 @@ case "${1:-}" in
   wait) shift; cmd_wait "$@" ;;
   hook-start) cmd_hook_start ;;
   hook-end) cmd_hook_end ;;
+  hook-prompt) cmd_hook_prompt ;;
   shelf) shift; cmd_shelf "$@" ;;
   *)
-    sed -n '2,26p' "$SELF" | sed 's/^# \{0,1\}//'
+    sed -n '2,30p' "$SELF" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

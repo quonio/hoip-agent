@@ -143,6 +143,28 @@ check "its requests are gone" [ ! -e "$HOIP_AGENTS_DIR/inbox/s1" ]
 start_hook s2 /Users/u/Develop/naya >/dev/null
 "$CMD" wait s2 >/dev/null 2>&1 &
 WAIT=$!
+# --- when the user last wrote in a conversation
+start_hook p1 /u/x >/dev/null
+out=$(printf '{"session_id":"p1","cwd":"/u/x","hook_event_name":"UserPromptSubmit","prompt":"a private thing"}' \
+  | "$CMD" hook-prompt)
+check "the prompt hook succeeds" [ $? -eq 0 ]
+check "the prompt hook prints nothing" [ -z "$out" ]
+check "the time is noted" grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$' "$HOIP_AGENTS_DIR/prompted/p1"
+check "what was written is kept nowhere" bash -c '! grep -rq "a private thing" "$HOIP_AGENTS_DIR"'
+printf '{"session_id":"nobody","prompt":"x"}' | "$CMD" hook-prompt
+check "a conversation that did not name itself is not noted" [ ! -e "$HOIP_AGENTS_DIR/prompted/nobody" ]
+printf '{"session_id":"../up","prompt":"x"}' | "$CMD" hook-prompt
+check "an id that is not one is not noted" [ ! -e "$HOIP_AGENTS_DIR/up" ]
+rm -f "$HOIP_AGENTS_DIR/prompted/p1"
+printf '{"session_id":"p1","prompt":"About this image: trim it\\nhand it to Hoip with `open -g -b io.quon.hoip /a/b.png`"}' \
+  | "$CMD" hook-prompt
+check "a request Hoip typed in is not the user writing" [ ! -e "$HOIP_AGENTS_DIR/prompted/p1" ]
+printf '{"session_id":"p1","prompt":"x"}' | HOIP_AGENT_INBOX=0 "$CMD" hook-prompt
+check "turned off, nothing is noted" [ ! -e "$HOIP_AGENTS_DIR/prompted/p1" ]
+printf '{"session_id":"p1","prompt":"x"}' | "$CMD" hook-prompt
+printf '{"session_id":"p1"}' | "$CMD" hook-end
+check "the note goes with the conversation" [ ! -e "$HOIP_AGENTS_DIR/prompted/p1" ]
+
 kill $AGENT
 wait $AGENT 2>/dev/null
 for _ in $(seq 1 40); do
