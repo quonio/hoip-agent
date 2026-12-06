@@ -1,10 +1,10 @@
 # hoip-agent
 
-Plugins that connect coding agents to [Hoip](https://github.com/quonio/hoip-agent/releases), a file panel for macOS.
+Plugins that connect coding agents to [Hoip](https://hoip.dev/), a file panel for macOS.
 
 ## Get Hoip
 
-Hoip is in beta and free to use. Download the newest `Hoip-<version>.dmg` from [Releases](https://github.com/quonio/hoip-agent/releases), open it and drag Hoip to Applications.
+Hoip is in beta and free to use. Download it from [hoip.dev](https://hoip.dev/), open the disk image and drag Hoip to Applications.
 
 - macOS 13 or later, Apple silicon and Intel
 - Signed with Developer ID and notarized by Apple
