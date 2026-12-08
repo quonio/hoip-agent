@@ -1,6 +1,6 @@
 ---
 name: hoip-shelf
-description: Look up the screenshot, image, note or file the user means when they refer to a recent one without giving its path ("look at the screenshot I just took", "the image on the panel", "the latest one in Hoip", 「さっきのスクショを見て」「今撮った画像」「パネルの画像」「Hoip の最新の」). Use this first, before searching the Desktop, Downloads or other folders yourself: the user's screenshots and copied files go to Hoip, the file panel at the edge of their Mac screen, and this gives the one at the top of it. Gives paths only; read the file yourself. Read only; it never changes the panel.
+description: Look up the screenshot, image, note or file the user means when they name Hoip or its panel ("the image on the panel", "the latest one in Hoip", 「パネルの画像」「Hoip の最新の」) or point at a screenshot or file they just took or copied, without giving its path ("look at the screenshot I just took", 「さっきのスクショを見て」「今撮った画像」). Then use this before searching the Desktop, Downloads or other folders yourself: the user's screenshots and copied files go to Hoip, the file panel at the edge of their Mac screen. Not when the conversation is about another place (a browser tab, a folder, another app): "I put it there" or "it's in" then means that place, not Hoip. Gives paths only; read the file yourself. Read only; it never changes the panel.
 allowed-tools: Bash(${CLAUDE_SKILL_DIR}/shelf.sh *)
 ---
 
@@ -10,7 +10,8 @@ The user keeps files they are working with on the Hoip panel (screenshots, copie
 
 ## When
 
-- Only when the user points at something on the panel, or at a screenshot or file they just took or copied, without giving a path
+- Only when the user names Hoip or its panel, or points at a screenshot or file they just took or copied, without giving a path
+- Read the conversation first: when the talk just before was about another place (a browser tab, a folder, another app), words like "I put it there" mean that place. Do not look here for them
 - Not to look around on your own: the panel also holds paths of whatever the user copied
 
 ## How
@@ -31,3 +32,5 @@ ${CLAUDE_SKILL_DIR}/shelf.sh list --json      # the same as JSON
 Then read the file you need with your usual tools. When several files could be the one meant, list the candidates' names and ask which.
 
 When it fails ("no Hoip panel here", "the panel is empty", "no image on the panel", "a newer Hoip"), tell the user in their language and ask for the path.
+
+When the panel holds nothing that fits what the user meant (only older files, or files about something else), do not search other folders for it and do not guess: say in one line what the panel holds, and ask once whether they meant another place.
